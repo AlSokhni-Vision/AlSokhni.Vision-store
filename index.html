@@ -292,16 +292,24 @@
   </div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
     import {
       getFirestore, collection, doc, onSnapshot
-    } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
-    import { firebaseConfig } from "./config.js";
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBs79MKDzfM3RlNPO5gHzpoFIyjWsoAyOE",
+      authDomain: "alsokhni-vision-6d2eb.firebaseapp.com",
+      projectId: "alsokhni-vision-6d2eb",
+      storageBucket: "alsokhni-vision-6d2eb.firebasestorage.app",
+      messagingSenderId: "406191230218",
+      appId: "1:406191230218:web:7f5c3e492cbc2ca5dafef3",
+      measurementId: "G-H31M856ZCS"
+    };
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    // الحد الأدنى المسموح للطلب: إذا كان المتبقي 3 قطع أو أقل يُعتبر غير متوفر ويُمنع طلبه
     const MIN_AVAILABLE_QTY = 3;
 
     let storeProducts = [];
@@ -315,6 +323,7 @@
     let storeIntroMessage = "";
     let storeIsOpen = true;
     let loadErrorMsg = "";
+    let storeSnapshotReceived = false;
 
     function escapeAttr(val) {
       return String(val ?? "")
@@ -491,8 +500,13 @@
         ? allProducts
         : allProducts.filter((p) => (p.category || "عام").trim() === selectedCategory);
 
+      if (!storeSnapshotReceived && !filtered.length) {
+        grid.innerHTML = `<div style="color:var(--muted);">جاري تحميل منتجات المتجر...</div>`;
+        return;
+      }
+
       if (!filtered.length) {
-        grid.innerHTML = `<div style="color:var(--muted);">لا توجد منتجات في هذا القسم حالياً.</div>`;
+        grid.innerHTML = `<div style="color:var(--muted);">لا توجد منتجات معروضة في هذا القسم حالياً.</div>`;
         return;
       }
 
@@ -669,7 +683,15 @@ ${lines.join("\n")}
       } catch (_) {}
     };
 
+    setTimeout(() => {
+      if (!storeSnapshotReceived && !allProducts.length) {
+        storeSnapshotReceived = true;
+        renderProducts();
+      }
+    }, 3500);
+
     onSnapshot(collection(db, "store_products"), (snap) => {
+      storeSnapshotReceived = true;
       loadErrorMsg = "";
       storeProducts = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
@@ -677,6 +699,7 @@ ${lines.join("\n")}
       updateStoreBanner();
       mergeStoreWithAdminStock();
     }, (err) => {
+      storeSnapshotReceived = true;
       loadErrorMsg = `تعذر قراءة منتجات المتجر: ${err.message}`;
       updateStoreBanner();
       renderProducts();
