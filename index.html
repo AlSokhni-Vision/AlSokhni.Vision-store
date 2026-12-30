@@ -15,7 +15,7 @@
       --gold-dark: #b45309;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --border: rgba(234, 179, 8, 0.24);
+      --border: rgba(234, 179, 8, 0.28);
     }
     * { box-sizing: border-box; }
     body {
@@ -26,44 +26,70 @@
       padding: 16px;
     }
     .wrap { max-width: 1160px; margin: 0 auto; }
-    .header {
+
+    /* مربع الهوية البصرية العلوي مع كاميرات مراقبة */
+    .hero-box {
+      position: relative;
+      max-width: 540px;
+      margin: 0 auto 18px;
+      background: linear-gradient(145deg, #101f38 0%, #0b1526 55%, #122544 100%);
+      border: 1.5px solid var(--border);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 0 24px rgba(234, 179, 8, 0.08);
+      overflow: hidden;
+    }
+    .cam-stage {
+      position: relative;
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 14px;
-      background: rgba(16, 29, 51, 0.92);
-      border: 1px solid var(--border);
+      justify-content: center;
+      min-height: 210px;
       border-radius: 18px;
-      padding: 14px 18px;
-      margin-bottom: 16px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      background:
+        radial-gradient(circle at center, rgba(30, 70, 138, 0.35) 0%, rgba(9, 17, 30, 0.92) 72%);
+      border: 1px solid rgba(234, 179, 8, 0.2);
+      padding: 18px;
     }
-    .brand {
+    .cam-icon {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      color: var(--gold-light);
+      opacity: 0.9;
+      filter: drop-shadow(0 0 8px rgba(234, 179, 8, 0.35));
+    }
+    .cam-tl { top: 10px; right: 12px; transform: scaleX(-1); }
+    .cam-tr { top: 10px; left: 12px; }
+    .cam-bl { bottom: 10px; right: 12px; transform: scaleX(-1); }
+    .cam-br { bottom: 10px; left: 12px; }
+
+    .logo-frame {
+      position: relative;
+      z-index: 2;
+      width: 152px;
+      height: 152px;
+      border-radius: 22px;
+      padding: 6px;
+      background: linear-gradient(135deg, var(--gold-light), var(--gold), var(--gold-dark));
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
       display: flex;
       align-items: center;
-      gap: 12px;
+      justify-content: center;
     }
-    .brand img {
-      width: 58px;
-      height: 58px;
-      border-radius: 50%;
+    .logo-frame img {
+      width: 100%;
+      height: 100%;
       object-fit: cover;
-      border: 2px solid var(--gold);
+      border-radius: 17px;
       background: #09111e;
     }
-    .brand-title {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 900;
-      background: linear-gradient(135deg, var(--gold-light), var(--gold), var(--gold-dark));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
+
     .categories {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      justify-content: center;
       margin-bottom: 16px;
     }
     .cat-btn {
@@ -198,18 +224,39 @@
 </head>
 <body>
   <div class="wrap">
-    <header class="header">
-      <div class="brand">
-        <img src="./83819.jpg" alt="AlSokhni.Vision Logo" onerror="this.src='./logo.jpg'" />
-        <div>
-          <h1 class="brand-title">AlSokhni.Vision</h1>
-          <div style="font-size:12px; color:var(--muted);">المتجر الإلكتروني الرسمي</div>
+    <!-- مربع الهوية البصرية العلوي -->
+    <section class="hero-box" aria-label="هوية المتجر">
+      <div class="cam-stage">
+        <!-- كاميرا علوية يمنى -->
+        <svg class="cam-icon cam-tl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 14l9-5 4 7-9 5-4-7z"/>
+          <path d="M16 12l5 2"/>
+          <path d="M8 19v3M5 22h6"/>
+        </svg>
+        <!-- كاميرا علوية يسرى -->
+        <svg class="cam-icon cam-tr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 14l9-5 4 7-9 5-4-7z"/>
+          <path d="M16 12l5 2"/>
+          <path d="M8 19v3M5 22h6"/>
+        </svg>
+        <!-- كاميرا سفلية يمنى -->
+        <svg class="cam-icon cam-bl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 14l9-5 4 7-9 5-4-7z"/>
+          <path d="M16 12l5 2"/>
+          <path d="M8 19v3M5 22h6"/>
+        </svg>
+        <!-- كاميرا سفلية يسرى -->
+        <svg class="cam-icon cam-br" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 14l9-5 4 7-9 5-4-7z"/>
+          <path d="M16 12l5 2"/>
+          <path d="M8 19v3M5 22h6"/>
+        </svg>
+
+        <div class="logo-frame">
+          <img src="./83819.jpg" alt="AlSokhni.Vision" onerror="this.src='./logo.jpg'" />
         </div>
       </div>
-      <div style="font-size:12px; color:var(--gold-light); font-weight:800;">
-        تواصل عبر اسم المستخدم: <span id="waHandleLabel">@AlSokhni.Vision</span>
-      </div>
-    </header>
+    </section>
 
     <!-- أقسام المتجر -->
     <nav id="categoriesBar" class="categories">
@@ -217,12 +264,10 @@
     </nav>
 
     <main class="layout">
-      <!-- شبكة المنتجات -->
       <section id="storeProductsGrid" class="products-grid">
         <div style="color:var(--muted);">جاري تحميل منتجات المتجر...</div>
       </section>
 
-      <!-- سلة المشتريات وتأكيد الشراء -->
       <aside class="cart-box">
         <h3 style="margin:0 0 12px;">🛒 سلة المشتريات</h3>
         <div id="cartList">السلة فارغة حالياً.</div>
@@ -278,7 +323,6 @@
         const raw = snap.data().whatsappUsername.trim();
         storeWhatsappUsername = raw.startsWith("@") ? raw : `@${raw}`;
       }
-      document.getElementById("waHandleLabel").textContent = storeWhatsappUsername;
       document.getElementById("targetWaUsername").textContent = storeWhatsappUsername;
     });
 
