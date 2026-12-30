@@ -176,11 +176,6 @@
       width: 100%;
       cursor: not-allowed;
     }
-    .btn-dark {
-      background: var(--soft);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
     .cart-box {
       background: var(--card);
       border: 1px solid var(--border);
@@ -211,25 +206,6 @@
       color: var(--text);
       font-weight: 900;
       cursor: pointer;
-    }
-    textarea.msg-box {
-      width: 100%;
-      background: var(--soft);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      font-size: 12px;
-      margin-top: 10px;
-      font-family: inherit;
-    }
-    .wa-card {
-      margin-top: 12px;
-      background: rgba(29, 78, 216, 0.22);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      font-size: 13px;
     }
   </style>
 </head>
@@ -269,24 +245,6 @@
         <button type="button" class="btn btn-gold" onclick="window.confirmPurchase()">
           ✅ تأكيد الشراء عبر واتساب
         </button>
-
-        <div id="orderReadyPanel" class="wa-card" style="display:none;">
-          <div style="font-weight:800; color:var(--gold-light); margin-bottom:6px;">
-            الرسالة جاهزة للإرسال إلى: <span id="targetWaUsername">@AlSokhni.Vision</span>
-          </div>
-          <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">
-            تم نسخ رسالة الطلب تلقائياً. افتح واتساب وابحث عن اسم المستخدم أو الصق الرسالة واضغط إرسال لتأكيد الطلب وتحديد موعد وصول البضاعة.
-          </div>
-          <textarea id="readyOrderMessage" class="msg-box" rows="6" readonly></textarea>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-            <button type="button" class="btn btn-dark" style="flex:1;" onclick="window.copyOrderDetails()">📋 نسخ الرسالة</button>
-            <button type="button" class="btn btn-dark" style="flex:1;" onclick="window.copyWaUsername()">🏷️ نسخ @AlSokhni.Vision</button>
-            <a id="openWhatsAppBtn" href="https://www.whatsapp.com/" target="_blank" rel="noopener"
-               class="btn btn-dark" style="width:100%; text-align:center; text-decoration:none; background:#15803d; color:#fff;">
-              💬 فتح واتساب لإرسال الطلب
-            </a>
-          </div>
-        </div>
       </aside>
     </main>
   </div>
@@ -311,14 +269,14 @@
     const db = getFirestore(app);
 
     const MIN_AVAILABLE_QTY = 3;
+    const DEFAULT_WHATSAPP_PHONE = "963932683576";
 
     let storeProducts = [];
     let adminProducts = [];
     let allProducts = [];
     let selectedCategory = "الكل";
     let cart = [];
-    let storeWhatsappUsername = "@AlSokhni.Vision";
-    let storeWhatsappPhone = "";
+    let storeWhatsappPhone = DEFAULT_WHATSAPP_PHONE;
     let storeCurrencyLabel = "";
     let storeIntroMessage = "";
     let storeIsOpen = true;
@@ -357,14 +315,11 @@
 
     function applyStoreSettingsData(data) {
       if (!data) return;
-      if (data.whatsappUsername || data.whatsappNumber) {
-        const raw = String(data.whatsappUsername || data.whatsappNumber || "").trim();
-        if (raw) {
-          storeWhatsappUsername = raw.startsWith("@") ? raw : `@${raw}`;
-        }
-      }
       if (data.whatsappNumber) {
-        storeWhatsappPhone = String(data.whatsappNumber).replace(/[^\d]/g, "");
+        const cleanedPhone = String(data.whatsappNumber).replace(/[^\d]/g, "");
+        if (cleanedPhone) {
+          storeWhatsappPhone = cleanedPhone;
+        }
       }
       if (typeof data.currencyLabel === "string") {
         storeCurrencyLabel = data.currencyLabel.trim();
@@ -378,7 +333,6 @@
       if (data.storeName) {
         document.title = `${data.storeName} — المتجر الإلكتروني`;
       }
-      document.getElementById("targetWaUsername").textContent = storeWhatsappUsername;
       updateStoreBanner();
       renderProducts();
       renderCart();
@@ -614,7 +568,7 @@
       totalEl.textContent = fmtPrice(total);
     }
 
-    window.confirmPurchase = async function () {
+    window.confirmPurchase = function () {
       if (!storeIsOpen) {
         alert("المتجر متوقف مؤقتاً عن استقبال الطلبات.");
         return;
@@ -636,6 +590,12 @@
         }
       }
 
+      const targetPhone = String(storeWhatsappPhone || DEFAULT_WHATSAPP_PHONE).replace(/[^\d]/g, "");
+      if (!targetPhone) {
+        alert("رقم الواتساب غير مضبوط.");
+        return;
+      }
+
       let total = 0;
       const lines = cart.map((item, i) => {
         const lineTotal = item.price * item.qty;
@@ -643,44 +603,16 @@
         return `${i + 1}. ${item.name} — الكمية: ${item.qty} — السعر: ${fmtPrice(lineTotal)}`;
       });
 
-      const headerLine = storeIntroMessage || `مرحباً ${storeWhatsappUsername}، أرغب بتأكيد طلبي من المتجر الإلكتروني:`;
+      const headerLine = storeIntroMessage || "مرحباً، أرغب بتأكيد طلبي من المتجر الإلكتروني:";
       const message =
 `${headerLine}
 ━━━━━━━━━━━━━━━
 ${lines.join("\n")}
 ━━━━━━━━━━━━━━━
-الإجمالي: ${fmtPrice(total)}
-يرجى تأكيد الطلب وإبلاغي بموعد وصول البضاعة.`;
+الإجمالي: ${fmtPrice(total)}`;
 
-      document.getElementById("readyOrderMessage").value = message;
-      document.getElementById("targetWaUsername").textContent = storeWhatsappUsername;
-      document.getElementById("orderReadyPanel").style.display = "block";
-
-      const waBtn = document.getElementById("openWhatsAppBtn");
-      waBtn.href = storeWhatsappPhone
-        ? `https://wa.me/${storeWhatsappPhone}?text=${encodeURIComponent(message)}`
-        : "https://www.whatsapp.com/";
-
-      try {
-        await navigator.clipboard.writeText(message);
-      } catch (_) {}
-
-      window.open(waBtn.href, "_blank", "noopener");
-    };
-
-    window.copyOrderDetails = async function () {
-      const txt = document.getElementById("readyOrderMessage").value;
-      try {
-        await navigator.clipboard.writeText(txt);
-        alert("تم نسخ رسالة الطلب.");
-      } catch (_) {}
-    };
-
-    window.copyWaUsername = async function () {
-      try {
-        await navigator.clipboard.writeText(storeWhatsappUsername);
-        alert(`تم نسخ اسم المستخدم: ${storeWhatsappUsername}`);
-      } catch (_) {}
+      const waUrl = `https://wa.me/${targetPhone}?text=${encodeURIComponent(message)}`;
+      window.open(waUrl, "_blank", "noopener,noreferrer");
     };
 
     setTimeout(() => {
