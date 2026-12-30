@@ -15,6 +15,7 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --border: rgba(234, 179, 8, 0.3);
+      --danger: #ef4444;
     }
     * { box-sizing: border-box; }
     body {
@@ -29,7 +30,6 @@
     }
     .wrap { max-width: 1180px; margin: 0 auto; }
 
-    /* اللوغو كبير في المنتصف بدون مستطيلات حوله */
     .center-logo-wrap {
       display: flex;
       justify-content: center;
@@ -55,7 +55,6 @@
     }
     .logo-missing.show { display: block; }
 
-    /* الأقسام تحت اللوغو مباشرة */
     .categories {
       display: flex;
       gap: 9px;
@@ -103,6 +102,10 @@
       justify-content: space-between;
       box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
     }
+    .prod-card.out-of-stock {
+      opacity: 0.85;
+      border-color: rgba(239, 68, 68, 0.45);
+    }
     .prod-img {
       width: 100%;
       height: 170px;
@@ -122,6 +125,17 @@
       border-radius: 999px;
       margin-bottom: 6px;
     }
+    .stock-badge-out {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-top: 4px;
+    }
     .prod-price {
       color: var(--gold-light);
       font-weight: 900;
@@ -140,6 +154,13 @@
       background: linear-gradient(135deg, var(--gold-light), var(--gold-dark));
       color: #060b14;
       width: 100%;
+    }
+    .btn-disabled {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      width: 100%;
+      cursor: not-allowed;
     }
     .btn-dark {
       background: var(--soft);
@@ -200,7 +221,6 @@
 </head>
 <body>
   <div class="wrap">
-    <!-- اللوغو في الوسط مباشرة -->
     <header class="center-logo-wrap">
       <img
         src="./logo.jpg"
@@ -211,12 +231,10 @@
       <div id="logoMissing" class="logo-missing">AlSokhni.Vision</div>
     </header>
 
-    <!-- الأقسام تحت اللوغو -->
     <nav id="categoriesBar" class="categories" aria-label="أقسام المتجر">
       <button type="button" class="cat-btn active" onclick="window.selectCategory('الكل', this)">الكل</button>
     </nav>
 
-    <!-- المنتجات والسلة -->
     <main class="layout">
       <section id="storeProductsGrid" class="products-grid">
         <div style="color:var(--muted);">جاري تحميل منتجات المتجر...</div>
@@ -267,10 +285,78 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+    // الحد الأدنى المسموح للطلب: إذا كان المتبقي 3 قطع أو أقل يُعتبر غير متوفر ويُمنع طلبه
+    const MIN_AVAILABLE_QTY = 3;
+
+    let storeProducts = [];
+    let adminProducts = [];
     let allProducts = [];
     let selectedCategory = "الكل";
     let cart = [];
     let storeWhatsappUsername = "@AlSokhni.Vision";
+
+    function resolveStockQty(item) {
+      // يبحث عن الكمية في حقل الصنف (stock أولاً ثم qty / quantity / count إذا وُجدت)
+      if (item && item.stock !== undefined && item.stock !== null && item.stock !== "") {
+        return Number(item.stock);
+      }
+      if (item && item.qty !== undefined && item.qty !== null && item.qty !== "") {
+        return Number(item.qty);
+      }
+      if (item && item.quantity !== undefined && item.quantity !== null && item.quantity !== "") {
+        return Number(item.quantity);
+      }
+      return null;
+    }
+
+    function mergeStoreWithAdminStock() {
+      const byBarcode = new Map();
+      const byName = new Map();
+
+      for (const ap of adminProducts) {
+        if (ap.barcode) byBarcode.set(String(ap.barcode).trim().toLowerCase(), ap);
+        if (ap.name) byName.set(String(ap.name).trim().toLowerCase(), ap);
+      }
+
+      allProducts = storeProducts.map((sp) => {
+        const bcKey = sp.barcode ? String(sp.barcode).trim().toLowerCase() : "";
+        const nmKey = sp.name ? String(sp.name).trim().toLowerCase() : "";
+        const matchedAdmin =
+          (bcKey && byBarcode.get(bcKey)) ||
+          (nmKey && byName.get(nmKey)) ||
+          adminProducts.find((ap) => ap.id === sp.id) ||
+          null;
+
+        // يقرأ من حقل الصنف في إدارة المستخدم أولاً، وإذا لم يُضبط هناك يقرأ من حقل الصنف في store_products
+        const adminQty = resolveStockQty(matchedAdmin);
+        const storeQty = resolveStockQty(sp);
+        const effectiveStock = adminQty !== null ? adminQty : storeQty;
+
+        // إذا بقي 3 قطع أو أقل (<= 3)، يُعتبر غير متوفر ويُمنع طلبه
+        const isUnavailable = effectiveStock !== null && !Number.isNaN(effectiveStock) && effectiveStock <= MIN_AVAILABLE_QTY;
+
+        return {
+          ...sp,
+          stock: effectiveStock,
+          isUnavailable
+        };
+      });
+
+      // إزالة أي عناصر من السلة أصبحت غير متوفرة أو تجاوزت الكمية المسموحة
+      cart = cart.filter((cItem) => {
+        const updated = allProducts.find((p) => p.id === cItem.id);
+        if (!updated || updated.isUnavailable) return false;
+        if (updated.stock !== null && !Number.isNaN(updated.stock)) {
+          const maxOrderable = Math.max(0, updated.stock - MIN_AVAILABLE_QTY);
+          return cItem.qty <= maxOrderable && maxOrderable > 0;
+        }
+        return true;
+      });
+
+      renderCategories();
+      renderProducts();
+      renderCart();
+    }
 
     onSnapshot(doc(db, "store_settings", "main"), (snap) => {
       if (snap.exists() && snap.data().whatsappUsername) {
@@ -289,7 +375,7 @@
       }
       bar.innerHTML = cats.map((cat) => `
         <button type="button" class="cat-btn ${cat === selectedCategory ? "active" : ""}"
-          onclick="window.selectCategory('${cat.replace(/'/g, "\\'")}', this)">${cat}</button>
+          onclick="window.selectCategory('${cat.replace(/'/g, "\'")}', this)">${cat}</button>
       `).join("");
     }
 
@@ -311,39 +397,75 @@
         return;
       }
 
-      grid.innerHTML = filtered.map((p) => `
-        <article class="prod-card">
-          <div>
-            <img class="prod-img" src="${p.imageUrl || "./logo.jpg"}" alt="${p.name}" onerror="this.src='./logo.jpg'" />
-            <div class="prod-body">
-              <span class="cat-tag">${p.category || "عام"}</span>
-              <h3 style="margin:0 0 6px; font-size:15px;">${p.name}</h3>
-              <div style="font-size:12px; color:var(--muted); line-height:1.5;">${p.description || ""}</div>
-              <div class="prod-price">${Number(p.price || 0).toFixed(2)}</div>
+      grid.innerHTML = filtered.map((p) => {
+        const isOut = Boolean(p.isUnavailable);
+        return `
+          <article class="prod-card ${isOut ? "out-of-stock" : ""}">
+            <div>
+              <img class="prod-img" src="${p.imageUrl || "./logo.jpg"}" alt="${p.name}" onerror="this.src='./logo.jpg'" />
+              <div class="prod-body">
+                <span class="cat-tag">${p.category || "عام"}</span>
+                ${isOut ? `<div class="stock-badge-out">غير متوفر حالياً</div>` : ""}
+                <h3 style="margin:6px 0 6px; font-size:15px;">${p.name}</h3>
+                <div style="font-size:12px; color:var(--muted); line-height:1.5;">${p.description || ""}</div>
+                <div class="prod-price">${Number(p.price || 0).toFixed(2)}</div>
+              </div>
             </div>
-          </div>
-          <div style="padding:0 12px 12px;">
-            <button type="button" class="btn btn-gold" onclick="window.addToStoreCart('${p.id}')">
-              ➕ إضافة إلى السلة
-            </button>
-          </div>
-        </article>
-      `).join("");
+            <div style="padding:0 12px 12px;">
+              ${isOut
+                ? `<button type="button" class="btn btn-disabled" disabled onclick="window.addToStoreCart('${p.id}')">🚫 غير متوفر</button>`
+                : `<button type="button" class="btn btn-gold" onclick="window.addToStoreCart('${p.id}')">➕ إضافة إلى السلة</button>`
+              }
+            </div>
+          </article>
+        `;
+      }).join("");
     }
 
     window.addToStoreCart = function (id) {
       const prod = allProducts.find((p) => p.id === id);
       if (!prod) return;
+      if (prod.isUnavailable) {
+        alert("هذا الصنف غير متوفر حالياً ولا يمكن طلبه.");
+        return;
+      }
+
       const item = cart.find((c) => c.id === id);
-      if (item) item.qty += 1;
+      const nextQty = (item ? item.qty : 0) + 1;
+
+      if (prod.stock !== null && !Number.isNaN(prod.stock)) {
+        // يُمنع وصول المتبقي في الصنف إلى 3 قطع أو أقل
+        if ((prod.stock - nextQty) <= MIN_AVAILABLE_QTY) {
+          alert("لا يمكن إضافة المزيد؛ يجب أن يبقى في الصنف أكثر من 3 قطع.");
+          return;
+        }
+      }
+
+      if (item) item.qty = nextQty;
       else cart.push({ id: prod.id, name: prod.name, price: Number(prod.price || 0), qty: 1 });
       renderCart();
     };
 
     window.changeCartQty = function (idx, delta) {
-      if (!cart[idx]) return;
-      cart[idx].qty += delta;
-      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      const item = cart[idx];
+      if (!item) return;
+
+      if (delta > 0) {
+        const prod = allProducts.find((p) => p.id === item.id);
+        if (!prod || prod.isUnavailable) {
+          alert("هذا الصنف غير متوفر حالياً.");
+          return;
+        }
+        if (prod.stock !== null && !Number.isNaN(prod.stock)) {
+          if ((prod.stock - (item.qty + delta)) <= MIN_AVAILABLE_QTY) {
+            alert("لا يمكن زيادة الكمية؛ الحد المتاح للطلب محكوم بشرط بقاء أكثر من 3 قطع.");
+            return;
+          }
+        }
+      }
+
+      item.qty += delta;
+      if (item.qty <= 0) cart.splice(idx, 1);
       renderCart();
     };
 
@@ -380,6 +502,20 @@
         alert("أضف منتجاً واحداً على الأقل إلى السلة قبل تأكيد الشراء.");
         return;
       }
+
+      // تحقق نهائي قبل تأكيد الطلب لمنع أي صنف كميته 3 قطع أو أقل
+      for (const item of cart) {
+        const prod = allProducts.find((p) => p.id === item.id);
+        if (!prod || prod.isUnavailable) {
+          alert(`الصنف (${item.name}) غير متوفر حالياً، يرجى إزالته من السلة.`);
+          return;
+        }
+        if (prod.stock !== null && !Number.isNaN(prod.stock) && (prod.stock - item.qty) <= MIN_AVAILABLE_QTY) {
+          alert(`الكمية المطلوبة للصنف (${item.name}) غير متاحة لأن المتبقي سيصبح 3 قطع أو أقل.`);
+          return;
+        }
+      }
+
       let total = 0;
       const lines = cart.map((item, i) => {
         const lineTotal = item.price * item.qty;
@@ -422,11 +558,16 @@ ${lines.join("\n")}
     };
 
     onSnapshot(collection(db, "store_products"), (snap) => {
-      allProducts = snap.docs
+      storeProducts = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
         .filter((p) => p.activeInStore !== false);
-      renderCategories();
-      renderProducts();
+      mergeStoreWithAdminStock();
+    });
+
+    // قراءة كميات الأصناف مباشرة من إدارة المستخدم (accounting_products)
+    onSnapshot(collection(db, "accounting_products"), (snap) => {
+      adminProducts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      mergeStoreWithAdminStock();
     });
   </script>
 </body>
