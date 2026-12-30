@@ -9,125 +9,70 @@
       --bg: #060b14;
       --card: #0e1a2e;
       --soft: #152540;
-      --royal: #1d4ed8;
       --gold: #eab308;
       --gold-light: #fde047;
       --gold-dark: #b45309;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --border: rgba(234, 179, 8, 0.32);
+      --border: rgba(234, 179, 8, 0.3);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       background:
-        radial-gradient(circle at 50% 0%, rgba(29, 78, 216, 0.28) 0%, transparent 55%),
-        radial-gradient(circle at 85% 20%, rgba(234, 179, 8, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 50% 0%, rgba(29, 78, 216, 0.22) 0%, transparent 50%),
         linear-gradient(180deg, #091222 0%, var(--bg) 100%);
       color: var(--text);
-      padding: 16px;
+      padding: 18px 16px 32px;
       min-height: 100vh;
     }
     .wrap { max-width: 1180px; margin: 0 auto; }
 
-    /* واجهة علوية زجاجية تقنية مع اللوغو في الوسط */
-    .glass-tech-banner {
-      position: relative;
-      max-width: 640px;
-      margin: 0 auto 20px;
-      min-height: 225px;
-      border-radius: 26px;
-      padding: 24px;
+    /* اللوغو كبير في المنتصف بدون مستطيلات حوله */
+    .center-logo-wrap {
       display: flex;
-      align-items: center;
       justify-content: center;
-      background:
-        linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(21, 37, 64, 0.45) 50%, rgba(234, 179, 8, 0.08) 100%);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow:
-        0 20px 50px rgba(0, 0, 0, 0.55),
-        inset 0 1px 0 rgba(255, 255, 255, 0.22),
-        0 0 35px rgba(29, 78, 216, 0.18);
-      overflow: hidden;
-    }
-    /* خطوط تقنية زجاجية خفيفة */
-    .glass-tech-banner::before {
-      content: "";
-      position: absolute;
-      inset: 10px;
-      border-radius: 20px;
-      border: 1px solid rgba(234, 179, 8, 0.22);
-      background:
-        linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.05) 50%, transparent 100%);
-      pointer-events: none;
-    }
-    .glass-tech-banner::after {
-      content: "";
-      position: absolute;
-      width: 240px;
-      height: 240px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(234, 179, 8, 0.16) 0%, transparent 70%);
-      pointer-events: none;
-    }
-
-    .logo-center-box {
-      position: relative;
-      z-index: 2;
-      width: 158px;
-      height: 158px;
-      border-radius: 26px;
-      padding: 4px;
-      background: linear-gradient(145deg, rgba(253, 224, 71, 0.85), rgba(234, 179, 8, 0.45), rgba(30, 64, 175, 0.7));
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-    }
-    .logo-center-inner {
-      width: 100%;
-      height: 100%;
-      border-radius: 22px;
-      background: rgba(7, 14, 26, 0.85);
-      backdrop-filter: blur(8px);
-      display: flex;
       align-items: center;
-      justify-content: center;
-      overflow: hidden;
+      margin: 8px auto 22px;
     }
-    .logo-center-inner img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
+    .center-logo-wrap img {
+      width: 210px;
+      max-width: 72vw;
+      height: auto;
+      max-height: 210px;
+      object-fit: contain;
       display: block;
+      filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.65));
     }
-    .fallback-brand {
+    .logo-missing {
       display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
       text-align: center;
-      padding: 10px;
+      color: var(--gold-light);
+      font-weight: 900;
+      font-size: 22px;
+      padding: 16px;
     }
-    .fallback-brand.show { display: flex; }
+    .logo-missing.show { display: block; }
 
+    /* الأقسام تحت اللوغو مباشرة */
     .categories {
       display: flex;
-      gap: 8px;
+      gap: 9px;
       flex-wrap: wrap;
       justify-content: center;
-      margin-bottom: 18px;
+      margin-bottom: 22px;
     }
     .cat-btn {
       background: var(--card);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 8px 16px;
+      padding: 9px 17px;
       font-size: 13px;
       font-weight: 800;
       cursor: pointer;
-      transition: 0.2s ease;
+      transition: 0.18s ease;
     }
     .cat-btn.active, .cat-btn:hover {
       background: linear-gradient(135deg, var(--gold-light), var(--gold-dark));
@@ -255,31 +200,23 @@
 </head>
 <body>
   <div class="wrap">
-    <!-- خلفية زجاجية تقنية وفي وسطها اللوغو -->
-    <section class="glass-tech-banner" aria-label="واجهة المتجر الزجاجية التقنية">
-      <div class="logo-center-box">
-        <div class="logo-center-inner">
-          <img
-            id="storeLogoImg"
-            src="./logo.jpg"
-            alt="AlSokhni.Vision"
-            onload="this.style.display='block'; document.getElementById('fallbackLogo').classList.remove('show');"
-            onerror="this.style.display='none'; document.getElementById('fallbackLogo').classList.add('show');"
-          />
-          <div id="fallbackLogo" class="fallback-brand">
-            <div style="font-size:15px; font-weight:900; color:#fde047;">AlSokhni</div>
-            <div style="font-size:12px; font-weight:800; color:#93c5fd; margin-top:2px;">VISION</div>
-            <div style="font-size:10px; color:#94a3b8; margin-top:6px;">ارفع logo.jpg للمستودع</div>
-          </div>
-        </div>
-      </div>
-    </section>
+    <!-- اللوغو في الوسط مباشرة -->
+    <header class="center-logo-wrap">
+      <img
+        src="./logo.jpg"
+        alt="AlSokhni.Vision"
+        onload="this.style.display='block'; document.getElementById('logoMissing').classList.remove('show');"
+        onerror="this.style.display='none'; document.getElementById('logoMissing').classList.add('show');"
+      />
+      <div id="logoMissing" class="logo-missing">AlSokhni.Vision</div>
+    </header>
 
-    <!-- أقسام المتجر -->
-    <nav id="categoriesBar" class="categories">
+    <!-- الأقسام تحت اللوغو -->
+    <nav id="categoriesBar" class="categories" aria-label="أقسام المتجر">
       <button type="button" class="cat-btn active" onclick="window.selectCategory('الكل', this)">الكل</button>
     </nav>
 
+    <!-- المنتجات والسلة -->
     <main class="layout">
       <section id="storeProductsGrid" class="products-grid">
         <div style="color:var(--muted);">جاري تحميل منتجات المتجر...</div>
@@ -345,7 +282,11 @@
 
     function renderCategories() {
       const bar = document.getElementById("categoriesBar");
-      const cats = ["الكل", ...new Set(allProducts.map((p) => (p.category || "عام").trim()))];
+      const dynamicCats = [...new Set(allProducts.map((p) => (p.category || "عام").trim()))];
+      const cats = ["الكل", ...dynamicCats];
+      if (!cats.includes(selectedCategory)) {
+        selectedCategory = "الكل";
+      }
       bar.innerHTML = cats.map((cat) => `
         <button type="button" class="cat-btn ${cat === selectedCategory ? "active" : ""}"
           onclick="window.selectCategory('${cat.replace(/'/g, "\\'")}', this)">${cat}</button>
