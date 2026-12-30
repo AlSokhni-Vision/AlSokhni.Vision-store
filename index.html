@@ -55,6 +55,20 @@
     }
     .logo-missing.show { display: block; }
 
+    .store-banner {
+      display: none;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .store-banner.show { display: block; }
+
     .categories {
       display: flex;
       gap: 9px;
@@ -231,6 +245,8 @@
       <div id="logoMissing" class="logo-missing">AlSokhni.Vision</div>
     </header>
 
+    <div id="storeStatusBanner" class="store-banner"></div>
+
     <nav id="categoriesBar" class="categories" aria-label="أقسام المتجر">
       <button type="button" class="cat-btn active" onclick="window.selectCategory('الكل', this)">الكل</button>
     </nav>
@@ -294,9 +310,72 @@
     let selectedCategory = "الكل";
     let cart = [];
     let storeWhatsappUsername = "@AlSokhni.Vision";
+    let storeWhatsappPhone = "";
+    let storeCurrencyLabel = "";
+    let storeIntroMessage = "";
+    let storeIsOpen = true;
+    let loadErrorMsg = "";
+
+    function escapeAttr(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function fmtPrice(val) {
+      const n = Number(val || 0);
+      return storeCurrencyLabel ? `${n.toFixed(2)} ${escapeAttr(storeCurrencyLabel)}` : n.toFixed(2);
+    }
+
+    function updateStoreBanner() {
+      const banner = document.getElementById("storeStatusBanner");
+      if (loadErrorMsg) {
+        banner.textContent = loadErrorMsg;
+        banner.classList.add("show");
+        return;
+      }
+      if (!storeIsOpen) {
+        banner.textContent = "⚠️ المتجر متوقف مؤقتاً عن استقبال الطلبات الجديدة حالياً.";
+        banner.classList.add("show");
+        return;
+      }
+      banner.textContent = "";
+      banner.classList.remove("show");
+    }
+
+    function applyStoreSettingsData(data) {
+      if (!data) return;
+      if (data.whatsappUsername || data.whatsappNumber) {
+        const raw = String(data.whatsappUsername || data.whatsappNumber || "").trim();
+        if (raw) {
+          storeWhatsappUsername = raw.startsWith("@") ? raw : `@${raw}`;
+        }
+      }
+      if (data.whatsappNumber) {
+        storeWhatsappPhone = String(data.whatsappNumber).replace(/[^\d]/g, "");
+      }
+      if (typeof data.currencyLabel === "string") {
+        storeCurrencyLabel = data.currencyLabel.trim();
+      }
+      if (typeof data.introMessage === "string") {
+        storeIntroMessage = data.introMessage.trim();
+      }
+      if (data.isOpen !== undefined) {
+        storeIsOpen = data.isOpen !== false;
+      }
+      if (data.storeName) {
+        document.title = `${data.storeName} — المتجر الإلكتروني`;
+      }
+      document.getElementById("targetWaUsername").textContent = storeWhatsappUsername;
+      updateStoreBanner();
+      renderProducts();
+      renderCart();
+    }
 
     function resolveStockQty(item) {
-      // يبحث عن الكمية في حقل الصنف (stock أولاً ثم qty / quantity / count إذا وُجدت)
       if (item && item.stock !== undefined && item.stock !== null && item.stock !== "") {
         return Number(item.stock);
       }
@@ -324,25 +403,33 @@
         const matchedAdmin =
           (bcKey && byBarcode.get(bcKey)) ||
           (nmKey && byName.get(nmKey)) ||
-          adminProducts.find((ap) => ap.id === sp.id) ||
+          adminProducts.find((ap) => ap.id === sp.id || ap.id === sp.productId) ||
           null;
 
-        // يقرأ من حقل الصنف في إدارة المستخدم أولاً، وإذا لم يُضبط هناك يقرأ من حقل الصنف في store_products
         const adminQty = resolveStockQty(matchedAdmin);
         const storeQty = resolveStockQty(sp);
         const effectiveStock = adminQty !== null ? adminQty : storeQty;
 
-        // إذا بقي 3 قطع أو أقل (<= 3)، يُعتبر غير متوفر ويُمنع طلبه
-        const isUnavailable = effectiveStock !== null && !Number.isNaN(effectiveStock) && effectiveStock <= MIN_AVAILABLE_QTY;
+        const resolvedPrice =
+          sp.price !== undefined && sp.price !== null && sp.price !== ""
+            ? Number(sp.price)
+            : Number(matchedAdmin?.sellPrice ?? matchedAdmin?.price ?? 0);
+
+        const resolvedDesc = sp.description || sp.note || "";
+        const resolvedImg = sp.imageUrl || "./logo.jpg";
+        const isUnavailable =
+          effectiveStock !== null && !Number.isNaN(effectiveStock) && effectiveStock <= MIN_AVAILABLE_QTY;
 
         return {
           ...sp,
+          price: resolvedPrice,
+          description: resolvedDesc,
+          imageUrl: resolvedImg,
           stock: effectiveStock,
           isUnavailable
         };
       });
 
-      // إزالة أي عناصر من السلة أصبحت غير متوفرة أو تجاوزت الكمية المسموحة
       cart = cart.filter((cItem) => {
         const updated = allProducts.find((p) => p.id === cItem.id);
         if (!updated || updated.isUnavailable) return false;
@@ -359,12 +446,19 @@
     }
 
     onSnapshot(doc(db, "store_settings", "main"), (snap) => {
-      if (snap.exists() && snap.data().whatsappUsername) {
-        const raw = snap.data().whatsappUsername.trim();
-        storeWhatsappUsername = raw.startsWith("@") ? raw : `@${raw}`;
+      if (snap.exists()) {
+        applyStoreSettingsData(snap.data());
       }
-      document.getElementById("targetWaUsername").textContent = storeWhatsappUsername;
+    }, (err) => {
+      loadErrorMsg = `تعذر قراءة إعدادات المتجر: ${err.message}`;
+      updateStoreBanner();
     });
+
+    onSnapshot(doc(db, "store_meta", "settings"), (snap) => {
+      if (snap.exists()) {
+        applyStoreSettingsData(snap.data());
+      }
+    }, (_) => {});
 
     function renderCategories() {
       const bar = document.getElementById("categoriesBar");
@@ -375,7 +469,7 @@
       }
       bar.innerHTML = cats.map((cat) => `
         <button type="button" class="cat-btn ${cat === selectedCategory ? "active" : ""}"
-          onclick="window.selectCategory('${cat.replace(/'/g, "\'")}', this)">${cat}</button>
+          onclick="window.selectCategory('${cat.replace(/'/g, "\\'")}', this)">${escapeAttr(cat)}</button>
       `).join("");
     }
 
@@ -388,6 +482,11 @@
 
     function renderProducts() {
       const grid = document.getElementById("storeProductsGrid");
+      if (loadErrorMsg && !allProducts.length) {
+        grid.innerHTML = `<div style="color:#fca5a5;">${escapeAttr(loadErrorMsg)}</div>`;
+        return;
+      }
+
       const filtered = selectedCategory === "الكل"
         ? allProducts
         : allProducts.filter((p) => (p.category || "عام").trim() === selectedCategory);
@@ -398,23 +497,24 @@
       }
 
       grid.innerHTML = filtered.map((p) => {
-        const isOut = Boolean(p.isUnavailable);
+        const isOut = Boolean(p.isUnavailable) || !storeIsOpen;
+        const outLabel = !storeIsOpen ? "المتجر متوقف مؤقتاً" : "غير متوفر حالياً";
         return `
           <article class="prod-card ${isOut ? "out-of-stock" : ""}">
             <div>
-              <img class="prod-img" src="${p.imageUrl || "./logo.jpg"}" alt="${p.name}" onerror="this.src='./logo.jpg'" />
+              <img class="prod-img" src="${escapeAttr(p.imageUrl || "./logo.jpg")}" alt="${escapeAttr(p.name || "")}" onerror="this.src='./logo.jpg'" />
               <div class="prod-body">
-                <span class="cat-tag">${p.category || "عام"}</span>
-                ${isOut ? `<div class="stock-badge-out">غير متوفر حالياً</div>` : ""}
-                <h3 style="margin:6px 0 6px; font-size:15px;">${p.name}</h3>
-                <div style="font-size:12px; color:var(--muted); line-height:1.5;">${p.description || ""}</div>
-                <div class="prod-price">${Number(p.price || 0).toFixed(2)}</div>
+                <span class="cat-tag">${escapeAttr(p.category || "عام")}</span>
+                ${isOut ? `<div class="stock-badge-out">${escapeAttr(outLabel)}</div>` : ""}
+                <h3 style="margin:6px 0 6px; font-size:15px;">${escapeAttr(p.name || "")}</h3>
+                <div style="font-size:12px; color:var(--muted); line-height:1.5;">${escapeAttr(p.description || "")}</div>
+                <div class="prod-price">${fmtPrice(p.price)}</div>
               </div>
             </div>
             <div style="padding:0 12px 12px;">
               ${isOut
-                ? `<button type="button" class="btn btn-disabled" disabled onclick="window.addToStoreCart('${p.id}')">🚫 غير متوفر</button>`
-                : `<button type="button" class="btn btn-gold" onclick="window.addToStoreCart('${p.id}')">➕ إضافة إلى السلة</button>`
+                ? `<button type="button" class="btn btn-disabled" disabled>🚫 ${escapeAttr(outLabel)}</button>`
+                : `<button type="button" class="btn btn-gold" onclick="window.addToStoreCart('${escapeAttr(p.id)}')">➕ إضافة إلى السلة</button>`
               }
             </div>
           </article>
@@ -423,6 +523,10 @@
     }
 
     window.addToStoreCart = function (id) {
+      if (!storeIsOpen) {
+        alert("المتجر متوقف مؤقتاً عن استقبال الطلبات.");
+        return;
+      }
       const prod = allProducts.find((p) => p.id === id);
       if (!prod) return;
       if (prod.isUnavailable) {
@@ -434,7 +538,6 @@
       const nextQty = (item ? item.qty : 0) + 1;
 
       if (prod.stock !== null && !Number.isNaN(prod.stock)) {
-        // يُمنع وصول المتبقي في الصنف إلى 3 قطع أو أقل
         if ((prod.stock - nextQty) <= MIN_AVAILABLE_QTY) {
           alert("لا يمكن إضافة المزيد؛ يجب أن يبقى في الصنف أكثر من 3 قطع.");
           return;
@@ -474,7 +577,7 @@
       const totalEl = document.getElementById("cartTotal");
       if (!cart.length) {
         box.innerHTML = "السلة فارغة حالياً.";
-        totalEl.textContent = "0.00";
+        totalEl.textContent = fmtPrice(0);
         return;
       }
       let total = 0;
@@ -484,8 +587,8 @@
         return `
           <div class="cart-item">
             <div>
-              <div style="font-weight:800; font-size:13px;">${item.name}</div>
-              <div style="font-size:11px; color:var(--muted);">${item.qty} × ${item.price.toFixed(2)} = ${line.toFixed(2)}</div>
+              <div style="font-weight:800; font-size:13px;">${escapeAttr(item.name || "")}</div>
+              <div style="font-size:11px; color:var(--muted);">${item.qty} × ${fmtPrice(item.price)} = ${fmtPrice(line)}</div>
             </div>
             <div class="qty-controls">
               <button type="button" class="qty-btn" onclick="window.changeCartQty(${idx}, 1)">+</button>
@@ -494,16 +597,19 @@
           </div>
         `;
       }).join("");
-      totalEl.textContent = total.toFixed(2);
+      totalEl.textContent = fmtPrice(total);
     }
 
     window.confirmPurchase = async function () {
+      if (!storeIsOpen) {
+        alert("المتجر متوقف مؤقتاً عن استقبال الطلبات.");
+        return;
+      }
       if (!cart.length) {
         alert("أضف منتجاً واحداً على الأقل إلى السلة قبل تأكيد الشراء.");
         return;
       }
 
-      // تحقق نهائي قبل تأكيد الطلب لمنع أي صنف كميته 3 قطع أو أقل
       for (const item of cart) {
         const prod = allProducts.find((p) => p.id === item.id);
         if (!prod || prod.isUnavailable) {
@@ -520,26 +626,32 @@
       const lines = cart.map((item, i) => {
         const lineTotal = item.price * item.qty;
         total += lineTotal;
-        return `${i + 1}. ${item.name} — الكمية: ${item.qty} — السعر: ${lineTotal.toFixed(2)}`;
+        return `${i + 1}. ${item.name} — الكمية: ${item.qty} — السعر: ${fmtPrice(lineTotal)}`;
       });
 
+      const headerLine = storeIntroMessage || `مرحباً ${storeWhatsappUsername}، أرغب بتأكيد طلبي من المتجر الإلكتروني:`;
       const message =
-`مرحباً ${storeWhatsappUsername}، أرغب بتأكيد طلبي من المتجر الإلكتروني:
+`${headerLine}
 ━━━━━━━━━━━━━━━
 ${lines.join("\n")}
 ━━━━━━━━━━━━━━━
-الإجمالي: ${total.toFixed(2)}
+الإجمالي: ${fmtPrice(total)}
 يرجى تأكيد الطلب وإبلاغي بموعد وصول البضاعة.`;
 
       document.getElementById("readyOrderMessage").value = message;
       document.getElementById("targetWaUsername").textContent = storeWhatsappUsername;
       document.getElementById("orderReadyPanel").style.display = "block";
 
+      const waBtn = document.getElementById("openWhatsAppBtn");
+      waBtn.href = storeWhatsappPhone
+        ? `https://wa.me/${storeWhatsappPhone}?text=${encodeURIComponent(message)}`
+        : "https://www.whatsapp.com/";
+
       try {
         await navigator.clipboard.writeText(message);
       } catch (_) {}
 
-      window.open("https://www.whatsapp.com/", "_blank", "noopener");
+      window.open(waBtn.href, "_blank", "noopener");
     };
 
     window.copyOrderDetails = async function () {
@@ -558,17 +670,22 @@ ${lines.join("\n")}
     };
 
     onSnapshot(collection(db, "store_products"), (snap) => {
+      loadErrorMsg = "";
       storeProducts = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((p) => p.activeInStore !== false);
+        .filter((p) => p.activeInStore !== false && p.visible !== false);
+      updateStoreBanner();
       mergeStoreWithAdminStock();
+    }, (err) => {
+      loadErrorMsg = `تعذر قراءة منتجات المتجر: ${err.message}`;
+      updateStoreBanner();
+      renderProducts();
     });
 
-    // قراءة كميات الأصناف مباشرة من إدارة المستخدم (accounting_products)
     onSnapshot(collection(db, "accounting_products"), (snap) => {
       adminProducts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       mergeStoreWithAdminStock();
-    });
+    }, (_) => {});
   </script>
 </body>
 </html>
